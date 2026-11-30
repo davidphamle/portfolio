@@ -247,7 +247,7 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
       { title: 'Sprint Rush', kind: 'Playable game', status: 'Press start', color: '#6dff8f', sides: 8, game: true,
         desc: 'A side-scrolling delivery roguelike. Plan each sprint within capacity, dodge stakeholders, blockers and the CEO’s latest idea, survive surprise situations, and ship 10 sprints for a high score.',
         listTitle: 'HOW TO PLAY', checks: [['Pick backlog items within capacity', 1], ['Up / down change lane, B says no', 1], ['Every hit drops your last pick', 1], ['Hit the goal and deliver must-dos or lose trust', 1], ['Take one artifact after each sprint', 1]],
-        tags: ['Roguelike', '10 sprints', 'High scores'] }
+        tags: ['Three.js', 'Canvas 2D', 'Web Audio', 'Supabase', 'pixelfx', 'Vercel'] }
     ]},
     { name: 'Career', items: [
       { title: 'Amplify-now', kind: 'AI Product Manager', status: 'Sep 2026 – now', color: '#4d9bff', logo: 'amplify-now.png', ini: 'AN',
@@ -1620,21 +1620,22 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
     }
     var pmTop, legs, pmHurtTop;
     (function buildSprites() {
-      // Product manager pushing a cart, facing right: 4-frame run cycle. Contact (near leg forward), pass (near leg
-      // planted under the hips, far leg kicked up behind), contact (far leg forward), pass (far leg planted, near leg
-      // kicked up). The planted foot always travels backward and the free foot swings forward, so he runs to the right.
+      // Product manager pushing a cart, facing right: 4-frame run cycle. L is the near leg, p the far leg, k and K their
+      // shoes. Contact (near leg forward), pass (near leg planted under the hips, far knee coming through in front),
+      // contact (far leg forward), pass (far leg planted, near knee coming through). Each foot spends two frames going
+      // back on the ground and two frames swinging forward, so the eye reads the legs as running to the right.
       pmTop = ['....hhhh....', '...hhhhhh...', '...hhssss...', '...hsssess..', '...hssssss..', '....ssss....', '...bbllbb...', '..bbbblbbbss', '..bBbblbb...', '..bBbbbbb...', '...pppppp...'];
       legs = [
-        ['...pppLL....', '..pp...LL...', '.pp.....LL..', '.pp......LL.', 'KK.......kk.'],
-        ['...ppLLL....', '..pp..LL....', '.pp...LL....', '.KK...LL....', '......kk....'],
-        ['...LLppp....', '..LL...pp...', '.LL.....pp..', '.LL......pp.', 'kk.......KK.'],
-        ['...LLppp....', '..LL..pp....', '.LL...pp....', '.kk...pp....', '......KK....']
+        ['...pppLL....', '..pp...LL...', '.pp.....LL..', '.pp......LL.', '.KK......kk.'],
+        ['....LLpp....', '....LL.ppp..', '....LL..pp..', '....LL..KK..', '....kkk.....'],
+        ['...LLLpp....', '..LL...pp...', '.LL.....pp..', '.LL......pp.', '.kk......KK.'],
+        ['....ppLL....', '....pp.LLL..', '....pp..LL..', '....pp..kk..', '....KKK.....']
       ];
       legs.forEach(function (lg, f) { mk('pm' + f, pmTop.concat(lg)); });
       pmHurtTop = ['....hhhh....', '...hhhhhh...', '...hhssss...', '...hsseses..', '...hssssss..', '....sooo....', '...bbllbb...', 'ss.bbblbbbss', '..bBbblbb...', '..bBbbbbb...', '...pppppp...'];
       mk('pmHurt', pmHurtTop.concat(legs[0]));
       // Stakeholders: six people on one body plan. Letters: h hair, s skin, T top, U trousers, A accent (tie, lanyard),
-      // I item in hand, w collar, k shoes/glasses. Each walks in 2 frames toward you.
+      // I item in hand, w collar, k shoes/glasses. Each walks toward you (to the left) in 4 frames.
       var HEADS = {
         short: ['...hhhh...', '..hhhhhh..', '..sssshh..', '..sesssh..', '..sssss...', '...sss....'],
         bun: ['....hh....', '...hhhh...', '..hhhhhh..', '.hsesssh..', '.hsssssh..', '...sss....'],
@@ -1648,7 +1649,12 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
         hoodie: ['..TTTTT...', '.TTTATTTs.', '.TTTTTTIs.', '.TTTTTTT..', '..UUUUUU..'],
         blouse: ['..TTwTT...', '.TTTTTTTs.', '.TTATTTIs.', '.TTTTTTT..', '..UUUUUU..']
       };
-      var LEGS = [['..UU..UU..', '..UU..UU..', '.UU....UU.', '.UU....UU.', '.kk....kk.'], ['...UUUU...', '...UU.UU..', '...UU.UU..', '...UU..UU.', '...kk..kk.']];
+      // Their legs are the player's cycle mirrored (they face left) and trimmed to their 10 px width. V is the near leg,
+      // a lighter shade of the trousers (set per look below), U the far leg, k and K the shoes.
+      var LEGS = legs.map(function (lg) {
+        return lg.map(function (row) { return row.split('').reverse().join('').slice(1, 11).replace(/L/g, 'V').replace(/p/g, 'U'); });
+      });
+      function lighter(c) { var n = parseInt(c.slice(1), 16), f = function (v) { return ('0' + Math.min(255, Math.round(v * 1.45 + 14)).toString(16)).slice(-2); }; return '#' + f((n >> 16) & 255) + f((n >> 8) & 255) + f(n & 255); }
       var LOOK = {
         exec: { head: 'short', body: 'suit', pal: { h: '#3a2a1e', s: '#f2c9a0', T: '#4a4656', U: '#2e2b38', A: '#d8332b', I: '#8a8694' } },
         sales: { head: 'headset', body: 'suit', pal: { h: '#e0b04a', s: '#e8b48a', T: '#2f6fe0', U: '#1f2a4a', A: '#ffd23f', I: '#13102a' } },
@@ -1659,7 +1665,10 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
       };
       legs.forEach(function (lg, f) { STK['pm' + f] = pmVolume(pmTop.concat(lg)); });
       STK.pmHurt = pmVolume(pmHurtTop.concat(legs[0]));
-      for (var lk in LOOK) { var L = LOOK[lk], top = HEADS[L.head].concat(BODY[L.body]); mk('sk_' + lk + '0', top.concat(LEGS[0]), L.pal); mk('sk_' + lk + '1', top.concat(LEGS[1]), L.pal); }
+      for (var lk in LOOK) {
+        var L = LOOK[lk], top = HEADS[L.head].concat(BODY[L.body]); L.pal.V = lighter(L.pal.U);
+        for (var lf = 0; lf < 4; lf++) mk('sk_' + lk + lf, top.concat(LEGS[lf]), L.pal);
+      }
       var trophy = ['.yyyyyyyy.', 'yyqqqqqqyy', 'y.yqqqqy.y', 'y.yyqqyy.y', '.yyyyyyyy.', '...yyyy...', '....yy....', '....yy....', '..YYYYYY..', '..YYYYYY..'];
       mk('trophy', trophy); STK.trophy = roundVolume(trophy);
       // Blocker: striped barricade with a beacon that blinks
@@ -1995,7 +2004,7 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
       }
       g2.fillStyle = 'rgba(0,0,0,0.3)'; g2.fillRect(x - o.d.hw * 0.9, base, o.d.hw * 1.8, sc);
       if (k === 'stake') {
-        dspr('sk_' + (o.v || 'exec') + f2, x, base, sc);
+        dspr('sk_' + (o.v || 'exec') + (Math.floor(t * 9 + o.ph) % 4), x, base, sc);
         F('700', 14); var sw = g2.measureText(o.say).width + 20, by = base - sc * 16 - 44;
         panel(x - sw / 2 - 18, by, sw, 34, '#ecece4', '#13102a', 5, false); g2.fillStyle = '#ecece4'; g2.fillRect(x - 10, by + 32, 8, 8);
         txt(o.say, x - 18, by + 18, '#13102a', 'center');
@@ -2230,7 +2239,7 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
         // a picture for each step: the loaded cart, a stakeholder walking at you, the hearts
         var ix = C ? x + cw - 64 : x + cw / 2, iy = C ? y + chh - 14 : y + chh - 22;
         if (st2.ic === 'plan') pm(ix - (C ? 40 : 46), iy, C ? 2 : 3, REDUCED ? 0 : t, [{ k: 'feat', w: 2 }, { k: 'bug', w: 1 }, { k: 'debt', w: 2 }], false, false, Math.sin(t * 2) * 0.3);
-        else if (st2.ic === 'run') { var who = STAKES[Math.floor(t / 1.5) % STAKES.length].id; dspr('sk_' + who + (Math.floor(t * 6) % 2), ix, iy, 4); }
+        else if (st2.ic === 'run') { var who = STAKES[Math.floor(t / 1.5) % STAKES.length].id; dspr('sk_' + who + (Math.floor(t * 8) % 4), ix, iy, 4); }
         else { var hs = C ? 5 : 7; dspr('heart', ix - 9 * hs, iy - 6, hs); dspr('heart', ix, iy - 6, hs); dspr(Math.floor(t * 2) % 2 && !REDUCED ? 'heart' : 'heartX', ix + 9 * hs, iy - 6, hs); }
         F('500', C ? 15 : 17, BODY); g2.fillStyle = '#d4d4cc'; g2.textBaseline = 'alphabetic';
         wrap(st2.d, x + 16, y + (C ? 84 : 112), C ? cw - 120 : cw - 32, C ? 24 : 26, C ? 2 : 5); g2.textBaseline = 'middle';
