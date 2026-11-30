@@ -1620,16 +1620,21 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
     }
     var pmTop, legs, pmHurtTop;
     (function buildSprites() {
-      // Product manager pushing a cart, facing right: 4-frame run cycle. L is the near leg, p the far leg, k and K their
-      // shoes. Contact (near leg forward), pass (near leg planted under the hips, far knee coming through in front),
-      // contact (far leg forward), pass (far leg planted, near knee coming through). Each foot spends two frames going
-      // back on the ground and two frames swinging forward, so the eye reads the legs as running to the right.
+      // Product manager pushing a cart, facing right: an 8-frame run (the sheet). L is the near leg, p the far leg, k and K
+      // their shoes. Frames 0-3: the near foot is planted and travels back under the body (shoe x 9, 6, 3, 1) while the
+      // far leg swings through: lifted behind, knee passing under the hips, knee up in front, reaching to land. Frames
+      // 4-7: the same with the legs swapped. The frame is picked from how far the floor has moved (see RUN_AT), so the
+      // planted foot moves with the floor at any speed instead of skating over it.
       pmTop = ['....hhhh....', '...hhhhhh...', '...hhssss...', '...hsssess..', '...hssssss..', '....ssss....', '...bbllbb...', '..bbbblbbbss', '..bBbblbb...', '..bBbbbbb...', '...pppppp...'];
       legs = [
-        ['...pppLL....', '..pp...LL...', '.pp.....LL..', '.pp......LL.', '.KK......kk.'],
-        ['....LLpp....', '....LL.ppp..', '....LL..pp..', '....LL..KK..', '....kkk.....'],
-        ['...LLLpp....', '..LL...pp...', '.LL.....pp..', '.LL......pp.', '.kk......KK.'],
-        ['....ppLL....', '....pp.LLL..', '....pp..LL..', '....pp..kk..', '....KKK.....']
+        ['...pp.LL....', '..pp...LL...', '.pp.....LL..', '.KK......LL.', '.........kk.'],
+        ['....pLL.....', '.....LL.....', '....ppLL....', '...KK.LL....', '......kk....'],
+        ['....LLp.....', '....LLppp...', '...LL..pp...', '...LL..KK...', '...kk.......'],
+        ['....LLpp....', '...LL..pp...', '..LL....pp..', '.LL......KK.', '.kk.........'],
+        ['...LL.pp....', '..LL...pp...', '.LL.....pp..', '.kk......pp.', '.........KK.'],
+        ['....LLp.....', '.....LL.....', '....LLpp....', '...kk.pp....', '......KK....'],
+        ['....pLL.....', '....ppLLL...', '...pp..LL...', '...pp..kk...', '...KK.......'],
+        ['....ppLL....', '...pp..LL...', '..pp....LL..', '.pp......kk.', '.KK.........']
       ];
       legs.forEach(function (lg, f) { mk('pm' + f, pmTop.concat(lg)); });
       pmHurtTop = ['....hhhh....', '...hhhhhh...', '...hhssss...', '...hsseses..', '...hssssss..', '....sooo....', '...bbllbb...', 'ss.bbblbbbss', '..bBbblbb...', '..bBbbbbb...', '...pppppp...'];
@@ -1981,9 +1986,10 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
       panel(W / 2 - w / 2, y, w, 46, '#ecece4', c, 6); txt(fit(G.note.s, w - 30), W / 2, y + 24, '#13102a', 'center');
     }
     // PM + cart + swaying cargo. sc = pixel scale, t drives the run cycle.
-    function pm(x, base, sc, t, cargo, ghost, hurtF, sway, yaw) {
+    // step: distance the floor has moved under him, in sprite px (picks the run frame); without it he runs in place
+    function pm(x, base, sc, t, cargo, ghost, hurtF, sway, yaw, step) {
       g2.globalAlpha = ghost ? 0.45 : 1;
-      var f = Math.floor(t * 10) % 4, bob = f % 2 ? -sc : 0;
+      var f = step == null ? Math.floor(t * 12) % 8 : runFrame(step), bob = f % 4 === 1 || f % 4 === 2 ? -sc : 0;
       // cart: bed, handle, wheels
       var cx = x + sc * 5, bedW = sc * 18, bedY = base - sc * 5;
       g2.fillStyle = '#0d0b17'; g2.fillRect(cx - sc, bedY - sc, bedW + sc * 2, sc * 4);
@@ -2011,7 +2017,11 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
     // and a full cycle (two steps) covers WALK_LEN px. Picking the frame from the distance walked over the floor (o.wk,
     // in sprite px) moves the planted foot back exactly as fast as the body goes forward, so it stays on its spot.
     var WALK_AT = [0, 2, 3, 5, 6, 8, 9, 11], WALK_LEN = 12;
-    function walkFrame(d) { d = ((d % WALK_LEN) + WALK_LEN) % WALK_LEN; var f = WALK_AT.length - 1; while (WALK_AT[f] > d) f--; return f; }
+    // Player run: in frame f the planted shoe sits RUN_AT[f] sprite px behind where it landed; one cycle is RUN_LEN px.
+    var RUN_AT = [0, 3, 6, 8, 12, 15, 18, 20], RUN_LEN = 24;
+    function cycleFrame(at, len, d) { d = ((d % len) + len) % len; var f = at.length - 1; while (at[f] > d) f--; return f; }
+    function walkFrame(d) { return cycleFrame(WALK_AT, WALK_LEN, d); }
+    function runFrame(d) { return cycleFrame(RUN_AT, RUN_LEN, d); }
     function drawObs(o, base, lh, t, sc) {
       var x = px(o.x), k = o.k, f2 = Math.floor(t * 8 + o.ph) % 2, f3 = Math.floor(t * 10 + o.ph) % 3;
       if (o.warn > 0) {
@@ -2076,7 +2086,7 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
         r.obs.forEach(function (o) { if (Math.round(o.ly) === ln) drawObs(o, base(o.ly), lh, t, sc); });
         if (Math.round(r.y) === ln) {
           g2.fillStyle = 'rgba(0,0,0,0.35)'; g2.fillRect(px(PX) - sc * 8, pb, sc * 26, sc);
-          pm(px(PX), pb, sc, r.pause ? 0 : t, G.cargo, r.inv > 0 && Math.floor(t * 12) % 2 === 0, r.inv > 0.9, r.sway, REDUCED ? 0 : r.yaw);
+          pm(px(PX), pb, sc, r.pause ? 0 : t, G.cargo, r.inv > 0 && Math.floor(t * 12) % 2 === 0, r.inv > 0.9, r.sway, REDUCED ? 0 : r.yaw, px(r.dist) / sc);
         }
       }
       // particles: dust, puffs, flying crates, floating text
@@ -2104,7 +2114,7 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
       var bx = S.compact ? 170 : 140, bw = W - bx - (S.compact ? 200 : 250);
       g2.fillStyle = '#2a2550'; g2.fillRect(bx, 80, bw, 8); g2.fillStyle = GREEN; g2.fillRect(bx, 80, bw * p, 8);
       for (var dd = 1; dd < 10; dd++) { g2.fillStyle = '#0e0b22'; g2.fillRect(bx + bw * dd / 10, 78, 2, 12); }
-      dspr('pm' + (Math.floor(t * 10) % 4), bx + bw * p, 80, 2);
+      dspr('pm' + runFrame(px(r.dist) / 2), bx + bw * p, 80, 2);
       F('700', 15); txt('x' + (speed() / 292).toFixed(1) + '  DoD ' + r.shield + '  NO ' + r.nos, W - 20, 84, r.shield + r.nos ? '#8cc0ff' : '#bdbdb5', 'right');
       // goal strip
       g2.fillStyle = 'rgba(6,4,16,0.85)'; g2.fillRect(0, H - 54, W, 54); F('700', 17);
@@ -2285,7 +2295,8 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
         E.fw.forEach(function (f) { g2.globalAlpha = Math.max(0, f.life); g2.fillStyle = f.c; g2.fillRect(f.x - 3, f.y - 3, 6, 6); }); g2.globalAlpha = 1;
         E.parts.forEach(function (q) { g2.fillStyle = q.c; var w2 = Math.abs(Math.sin(t * 6 + q.ph)) * 10 + 2; g2.fillRect(q.x + Math.sin(t * 2 + q.ph) * 14, q.y, w2, 8); });
         var hop = REDUCED ? 0 : Math.round(Math.abs(Math.sin(t * 5)) * 26);
-        if (!dstack('pm' + (Math.floor(t * 10) % 4), W / 2, floor - hop, sc, 0)) dspr('pm' + (Math.floor(t * 10) % 4), W / 2, floor - hop, sc);
+        var ef = REDUCED ? 0 : runFrame(t * 200 / sc);   // the floor stripes scroll at 200 px/s
+        if (!dstack('pm' + ef, W / 2, floor - hop, sc, 0)) dspr('pm' + ef, W / 2, floor - hop, sc);
         if (!dstack('trophy', W / 2 - sc, floor - hop - sc * 17, sc, REDUCED ? 0.6 : t * 2.4)) dspr('trophy', W / 2 - sc, floor - hop - sc * 16, sc);
       } else {
         // PM tips over, the cart's crates fly and settle, stars circle once he is down
