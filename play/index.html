@@ -1635,7 +1635,7 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
       pmHurtTop = ['....hhhh....', '...hhhhhh...', '...hhssss...', '...hsseses..', '...hssssss..', '....sooo....', '...bbllbb...', 'ss.bbblbbbss', '..bBbblbb...', '..bBbbbbb...', '...pppppp...'];
       mk('pmHurt', pmHurtTop.concat(legs[0]));
       // Stakeholders: six people on one body plan. Letters: h hair, s skin, T top, U trousers, A accent (tie, lanyard),
-      // I item in hand, w collar, k shoes/glasses. Each walks toward you (to the left) in 4 frames.
+      // I item in hand, w collar, k shoes/glasses. Each walks toward you (to the left) in 8 frames.
       var HEADS = {
         short: ['...hhhh...', '..hhhhhh..', '..sssshh..', '..sesssh..', '..sssss...', '...sss....'],
         bun: ['....hh....', '...hhhh...', '..hhhhhh..', '.hsesssh..', '.hsssssh..', '...sss....'],
@@ -1649,11 +1649,22 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
         hoodie: ['..TTTTT...', '.TTTATTTs.', '.TTTTTTIs.', '.TTTTTTT..', '..UUUUUU..'],
         blouse: ['..TTwTT...', '.TTTTTTTs.', '.TTATTTIs.', '.TTTTTTT..', '..UUUUUU..']
       };
-      // Their legs are the player's cycle mirrored (they face left) and trimmed to their 10 px width. V is the near leg,
-      // a lighter shade of the trousers (set per look below), U the far leg, k and K the shoes.
-      var LEGS = legs.map(function (lg) {
-        return lg.map(function (row) { return row.split('').reverse().join('').slice(1, 11).replace(/L/g, 'V').replace(/p/g, 'U'); });
-      });
+      // Their legs: an 8-frame walk facing left (not the player's run, whose stride is far too long for their pace). V is
+      // the near leg, a lighter shade of the trousers (set per look below), U the far leg, k and K the shoes. Frame 0:
+      // near foot lands in front, far foot about to push off behind. Frames 0-4 the near foot is on the ground and goes
+      // back under the body (shoe x 1, 3, 4, 6, 7), frames 5-7 it swings forward through the air; the far leg does the
+      // same 4 frames later. The frame is picked from the distance walked (see WALK_AT), so the planted foot stays put
+      // on the floor instead of sliding backward over it.
+      var LEGS = [
+        ['...VVUU...', '..VV.UU...', '..VV..UU..', '.VV....UU.', '.kk....KK.'],
+        ['....VV....', '...VVU....', '...VVUU...', '...VVKK...', '...kk.....'],
+        ['....VV....', '...UVV....', '...UVV....', '...KVV....', '....kk....'],
+        ['...UVV....', '..UU.VV...', '.UU..VV...', '.KK...VV..', '......kk..'],
+        ['...UUVV...', '..UU.VV...', '..UU..VV..', '.UU....VV.', '.KK....kk.'],
+        ['....VV....', '...UVV....', '...UUVV...', '...UUkk...', '...KK.....'],
+        ['....VV....', '...VVU....', '...VVU....', '...kkU....', '....KK....'],
+        ['...VVU....', '..VV.UU...', '.VV..UU...', '.kk...UU..', '......KK..']
+      ];
       function lighter(c) { var n = parseInt(c.slice(1), 16), f = function (v) { return ('0' + Math.min(255, Math.round(v * 1.45 + 14)).toString(16)).slice(-2); }; return '#' + f((n >> 16) & 255) + f((n >> 8) & 255) + f(n & 255); }
       var LOOK = {
         exec: { head: 'short', body: 'suit', pal: { h: '#3a2a1e', s: '#f2c9a0', T: '#4a4656', U: '#2e2b38', A: '#d8332b', I: '#8a8694' } },
@@ -1667,7 +1678,7 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
       STK.pmHurt = pmVolume(pmHurtTop.concat(legs[0]));
       for (var lk in LOOK) {
         var L = LOOK[lk], top = HEADS[L.head].concat(BODY[L.body]); L.pal.V = lighter(L.pal.U);
-        for (var lf = 0; lf < 4; lf++) mk('sk_' + lk + lf, top.concat(LEGS[lf]), L.pal);
+        for (var lf = 0; lf < LEGS.length; lf++) mk('sk_' + lk + lf, top.concat(LEGS[lf]), L.pal);
       }
       var trophy = ['.yyyyyyyy.', 'yyqqqqqqyy', 'y.yqqqqy.y', 'y.yyqqyy.y', '.yyyyyyyy.', '...yyyy...', '....yy....', '....yy....', '..YYYYYY..', '..YYYYYY..'];
       mk('trophy', trophy); STK.trophy = roundVolume(trophy);
@@ -1923,7 +1934,7 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
       for (var i = 0; i < r.obs.length; i++) {
         var o = r.obs[i]; if (o.dead) continue;
         if (o.warn > 0) { o.warn -= dt; continue; }
-        o.x -= (sp + o.d.vx) * dt; o.ly += (o.lane - o.ly) * Math.min(1, dt * 6);
+        o.x -= (sp + o.d.vx) * dt; o.wk = (o.wk || 0) + o.d.vx * dt; o.ly += (o.lane - o.ly) * Math.min(1, dt * 6);
         if (o.k === 'creep' && !o.moved && o.x < 640) { o.moved = true; o.lane = o.lane === 1 ? rand([0, 2]) : 1; }
         if (o.k === 'ceo' && o.x > 400) { o.tick -= dt; if (o.tick <= 0) { o.tick = 0.75; o.lane += Math.sign(r.lane - o.lane); } }
         if (o.x < -120) { o.dead = true; continue; }
@@ -1996,6 +2007,11 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
       if (!dstack(hurtF ? 'pmHurt' : 'pm' + f, x - sc * 2, base + bob, sc, yaw || 0)) dspr(hurtF ? 'pmHurt' : 'pm' + f, x - sc * 2, base + bob, sc);
       g2.globalAlpha = 1;
     }
+    // Stakeholder walk: in frame f the planted shoe sits WALK_AT[f] sprite px further back than at the frame-0 landing,
+    // and a full cycle (two steps) covers WALK_LEN px. Picking the frame from the distance walked over the floor (o.wk,
+    // in sprite px) moves the planted foot back exactly as fast as the body goes forward, so it stays on its spot.
+    var WALK_AT = [0, 2, 3, 5, 6, 8, 9, 11], WALK_LEN = 12;
+    function walkFrame(d) { d = ((d % WALK_LEN) + WALK_LEN) % WALK_LEN; var f = WALK_AT.length - 1; while (WALK_AT[f] > d) f--; return f; }
     function drawObs(o, base, lh, t, sc) {
       var x = px(o.x), k = o.k, f2 = Math.floor(t * 8 + o.ph) % 2, f3 = Math.floor(t * 10 + o.ph) % 3;
       if (o.warn > 0) {
@@ -2004,7 +2020,7 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
       }
       g2.fillStyle = 'rgba(0,0,0,0.3)'; g2.fillRect(x - o.d.hw * 0.9, base, o.d.hw * 1.8, sc);
       if (k === 'stake') {
-        dspr('sk_' + (o.v || 'exec') + (Math.floor(t * 9 + o.ph) % 4), x, base, sc);
+        dspr('sk_' + (o.v || 'exec') + walkFrame(o.ph * 2 + px(o.wk || 0) / sc), x, base, sc);
         F('700', 14); var sw = g2.measureText(o.say).width + 20, by = base - sc * 16 - 44;
         panel(x - sw / 2 - 18, by, sw, 34, '#ecece4', '#13102a', 5, false); g2.fillStyle = '#ecece4'; g2.fillRect(x - 10, by + 32, 8, 8);
         txt(o.say, x - 18, by + 18, '#13102a', 'center');
@@ -2239,7 +2255,7 @@ window.PLAY_SITE = true; window.PLAY_LOGOS = {"amplify-now.png": "/logos/amplify
         // a picture for each step: the loaded cart, a stakeholder walking at you, the hearts
         var ix = C ? x + cw - 64 : x + cw / 2, iy = C ? y + chh - 14 : y + chh - 22;
         if (st2.ic === 'plan') pm(ix - (C ? 40 : 46), iy, C ? 2 : 3, REDUCED ? 0 : t, [{ k: 'feat', w: 2 }, { k: 'bug', w: 1 }, { k: 'debt', w: 2 }], false, false, Math.sin(t * 2) * 0.3);
-        else if (st2.ic === 'run') { var who = STAKES[Math.floor(t / 1.5) % STAKES.length].id; dspr('sk_' + who + (Math.floor(t * 8) % 4), ix, iy, 4); }
+        else if (st2.ic === 'run') { var who = STAKES[Math.floor(t / 1.5) % STAKES.length].id; dspr('sk_' + who + (Math.floor(t * 7) % 8), ix, iy, 4); }
         else { var hs = C ? 5 : 7; dspr('heart', ix - 9 * hs, iy - 6, hs); dspr('heart', ix, iy - 6, hs); dspr(Math.floor(t * 2) % 2 && !REDUCED ? 'heart' : 'heartX', ix + 9 * hs, iy - 6, hs); }
         F('500', C ? 15 : 17, BODY); g2.fillStyle = '#d4d4cc'; g2.textBaseline = 'alphabetic';
         wrap(st2.d, x + 16, y + (C ? 84 : 112), C ? cw - 120 : cw - 32, C ? 24 : 26, C ? 2 : 5); g2.textBaseline = 'middle';
